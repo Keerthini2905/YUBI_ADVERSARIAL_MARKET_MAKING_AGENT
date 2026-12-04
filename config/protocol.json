@@ -1,0 +1,41 @@
+{
+  "ws_url": "ws://localhost:9000/ws",
+  "heartbeat_interval_ms": 5000,
+  "price_scale": 100,
+  "qty_scale": 1,
+  "side_map": {
+    "BUY": "B",
+    "SELL": "S",
+    "B": "BUY",
+    "S": "SELL",
+    "buy": "BUY",
+    "sell": "SELL"
+  },
+  "event_type_field": "type",
+  "event_types": {
+    "book": "book",
+    "trade": "trade",
+    "fill": "fill",
+    "ack": "ack",
+    "reject": "reject"
+  },
+  "fields": {
+    "timestamp_ms": "ts",
+    "seq": "seq",
+    "bids": "bids",
+    "asks": "asks",
+    "price": "px",
+    "qty": "qty",
+    "side": "side",
+    "trade_id": "tid",
+    "fill_id": "fid",
+    "order_id": "oid",
+    "client_id": "cid",
+    "owner_id": "owner",
+    "is_maker": "maker",
+    "fee": "fee",
+    "aggressor_id": "aggressor",
+    "status": "status",
+    "reason": "reason"
+  }
+}

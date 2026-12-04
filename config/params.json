@@ -1,0 +1,39 @@
+{
+  "gamma": 0.08,
+  "tau": 10.0,
+  "base_size": 4,
+  "k_default": 0.8,
+  "sigma_ewma_alpha": 0.05,
+  "quote_interval_ms": 10,
+  "stale_requote_ticks": 2,
+  "tox_weights": {
+    "bias": -2.2,
+    "ofi": 1.2,
+    "trade_imb": 1.4,
+    "vpin": 1.8,
+    "markout": 1.6
+  },
+  "tox_widen_alpha": 1.5,
+  "tox_thresh_widen": 0.30,
+  "tox_thresh_one_sided": 0.60,
+  "tox_thresh_pull": 0.85,
+  "tox_hysteresis": 0.05,
+  "pull_cooldown_ms": 250,
+  "regime_gamma_scale": {
+    "CALM": 1.0,
+    "VOLATILE": 1.5,
+    "TRENDING": 1.3
+  },
+  "regime_spread_scale": {
+    "CALM": 1.0,
+    "VOLATILE": 1.4,
+    "TRENDING": 1.25
+  },
+  "regime_size_scale": {
+    "CALM": 1.0,
+    "VOLATILE": 0.7,
+    "TRENDING": 0.8
+  },
+  "soft_limit_ratio": 0.70,
+  "unwind_aggressive_ratio": 0.90
+}
