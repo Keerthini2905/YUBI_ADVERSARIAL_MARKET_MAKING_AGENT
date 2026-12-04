@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Adversarial Market-Making Ledger</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-left">
+      <span class="title-serif">Adversarial Market-Making Ledger</span>
+      <span class="sep">|</span>
+      <label class="muted mono" for="scenarioSelect">SCENARIO</label>
+      <select id="scenarioSelect" class="select-plain mono">
+        <option value="informed-burst">informed-burst</option>
+        <option value="calm">calm</option>
+        <option value="volatile">volatile</option>
+        <option value="trending">trending</option>
+        <option value="flash-crash">flash-crash</option>
+        <option value="liquidity-drought">liquidity-drought</option>
+        <option value="stuffing-storm">stuffing-storm</option>
+        <option value="rival-war">rival-war</option>
+      </select>
+    </div>
+    <nav class="masthead-nav mono">
+      <button class="nav-btn active" data-view="live">LIVE</button>
+      <button class="nav-btn" data-view="league">LEAGUE</button>
+      <button class="nav-btn" data-view="autopsy">AUTOPSY</button>
+    </nav>
+    <div class="masthead-right mono">
+      <span id="clockVal" class="muted">00:00.0</span>
+      <span class="sep">|</span>
+      <span id="statusDot" class="status-dot"></span>
+      <span id="statusWord">QUOTING</span>
+    </div>
+  </header>
+
+  <main id="viewLive" class="view-active">
+    <section class="split-stage">
+      <aside class="left-rail">
+        <div class="section-label mono">DEPTH LADDER <span id="midLabel" class="amber">MID —</span></div>
+        <canvas id="ladderCanvas" width="420" height="440"></canvas>
+      </aside>
+      <section class="right-stage">
+        <div class="section-label mono">PNL &amp; DRAWDOWN <span id="pnlHead" class="serif-num">0</span></div>
+        <canvas id="pnlCanvas" width="720" height="220"></canvas>
+
+        <div class="section-label mono">INVENTORY RULER <span id="invHead" class="muted">q = 0</span></div>
+        <svg id="invSvg" viewBox="0 0 720 64" preserveAspectRatio="none"></svg>
+
+        <div class="section-label mono">TOXICITY &amp; REGIME <span id="regimeHead" class="amber">CALM</span></div>
+        <canvas id="toxCanvas" width="720" height="120"></canvas>
+      </section>
+    </section>
+
+    <section class="running-figures">
+      <div class="fig-item"><span class="fig-lbl mono">REALIZED</span><span id="figRealized" class="fig-val">0</span></div>
+      <div class="fig-item"><span class="fig-lbl mono">UNREALIZED</span><span id="figUnrealized" class="fig-val">0</span></div>
+      <div class="fig-item"><span class="fig-lbl mono">SHARPE</span><span id="figSharpe" class="fig-val">0.00</span></div>
+      <div class="fig-item"><span class="fig-lbl mono">FILL RATE</span><span id="figFillRate" class="fig-val">0.000</span></div>
+      <div class="fig-item"><span class="fig-lbl mono">MARKOUT</span><span id="figMarkout" class="fig-val">0.000</span></div>
+    </section>
+
+    <section class="tape-section">
+      <div class="section-label mono">DECISION TAPE (NEWEST ON TOP)</div>
+      <div id="decisionTape" class="tape-list mono"></div>
+    </section>
+  </main>
+
+  <main id="viewLeague" class="view-hidden">
+    <section class="panel-wide">
+      <div class="section-label mono">ELO STANDINGS</div>
+      <table class="ledger-table mono">
+        <thead>
+          <tr><th>RANK</th><th>AGENT</th><th>ELO</th><th>W-L-D</th><th>MEAN PNL</th><th>MATCHES</th></tr>
+        </thead>
+        <tbody id="leagueBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <main id="viewAutopsy" class="view-hidden">
+    <section class="panel-wide">
+      <div class="section-label mono">DETERMINISTIC REPLAY SCRUBBER</div>
+      <div class="scrubber-bar mono">
+        <input id="replayScrubber" type="range" min="0" max="0" value="0" />
+        <span id="replayCursor" class="amber">0 / 0</span>
+      </div>
+      <div id="replaySummary" class="mono muted" style="margin: 0.75rem 0;"></div>
+      <div id="replayEvents" class="tape-list mono"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
