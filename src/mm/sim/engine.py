@@ -31,14 +31,20 @@ class SimResult:
     state_hash: str
     pnl_series: list[int] = field(default_factory=list)
     inventory_series: list[int] = field(default_factory=list)
+    pnl_series_by_owner: dict[str, list[int]] = field(default_factory=dict)
+    inv_series_by_owner: dict[str, list[int]] = field(default_factory=dict)
 
 
 class SimEngine:
     """1 ms step deterministic market simulator."""
 
-    def __init__(self, scenario: ScenarioConfig, seed: int) -> None:
+    def __init__(
+        self, scenario: ScenarioConfig, seed: int, record_events: bool = True, step_ms: int = 1
+    ) -> None:
         self.scenario = scenario
         self.seed = seed
+        self.record_events = record_events
+        self.step_ms = max(1, step_ms)
         self.matching = MatchingEngine(
             maker_fee_bps=scenario.maker_fee_bps,
             taker_fee_bps=scenario.taker_fee_bps,
@@ -63,7 +69,8 @@ class SimEngine:
         return ledger
 
     def _record_event(self, kind: str, data: dict[str, Any]) -> None:
-        self.event_log.append({"k": kind, **data})
+        if self.record_events:
+            self.event_log.append({"k": kind, **data})
 
     def _apply_match_result(self, res: MatchResult, agents_by_id: dict[str, SimAgent]) -> None:
         for ack in res.acks:
@@ -178,17 +185,23 @@ class SimEngine:
 
         pnl_series: list[int] = []
         inv_series: list[int] = []
+        pnl_by_owner: dict[str, list[int]] = {aid: [] for aid in agents_by_id}
+        inv_by_owner: dict[str, list[int]] = {aid: [] for aid in agents_by_id}
         last_mark = init_ticks
-        prev_snap: tuple[tuple[tuple[int, int], ...], tuple[tuple[int, int], ...]] | None = None
+        prev_tob: tuple[int | None, int | None] = (None, None)
+        future_move = 0.0
 
-        for t_ms in range(1, self.scenario.duration_ms + 1):
+        heap = self.latency._heap
+        for t_ms in range(self.step_ms, self.scenario.duration_ms + 1, self.step_ms):
             # 1. Deliver delayed agent orders arriving at t_ms
-            for owner_id, action in self.latency.pop_ready(t_ms):
-                self._exec_agent_action(t_ms, owner_id, action, agents_by_id)
+            if heap and heap[0].arrival_ms <= t_ms:
+                for owner_id, action in self.latency.pop_ready(t_ms):
+                    self._exec_agent_action(t_ms, owner_id, action, agents_by_id)
 
             # 2. Advance fair value
             _, fair_ticks, _regime, jump = self.fv.step()
-            future_move = self.fv.peek_future_move(5)
+            if t_ms % 5 <= self.step_ms:
+                future_move = self.fv.peek_future_move(5)
             last_mark = fair_ticks
 
             # 3. Participant flow executes immediately
@@ -196,29 +209,34 @@ class SimEngine:
             for cmd in cmds:
                 self._exec_cmd(t_ms, cmd, agents_by_id)
 
-            # 4. Publish L2 book update when book changed or on 10 ms heartbeat
-            snap = self.matching.book.l2_snapshot(depth=5)
-            if snap != prev_snap or (t_ms % 10 == 0):
-                prev_snap = snap
-                bids, asks = snap
-                self._seq += 1
-                upd = BookUpdate(
-                    timestamp_ms=t_ms,
-                    bids=bids,
-                    asks=asks,
-                    best_bid=self.matching.book.best_bid(),
-                    best_ask=self.matching.book.best_ask(),
-                    seq=self._seq,
-                )
-                for agent in agents:
-                    agent.on_book_update(upd)
-                    for action in agent.decide(t_ms):
-                        self.latency.schedule(t_ms, (agent.owner_id, action))
+            # 4. Publish L2 book update at 10 ms cadence (100 Hz)
+            if t_ms % 10 < self.step_ms:
+                cur_tob = (self.matching.book.best_bid(), self.matching.book.best_ask())
+                if cur_tob != prev_tob or (t_ms % 20 < self.step_ms):
+                    prev_tob = cur_tob
+                    bids, asks = self.matching.book.l2_snapshot(depth=5)
+                    self._seq += 1
+                    upd = BookUpdate(
+                        timestamp_ms=t_ms,
+                        bids=bids,
+                        asks=asks,
+                        best_bid=cur_tob[0],
+                        best_ask=cur_tob[1],
+                        seq=self._seq,
+                    )
+                    for agent in agents:
+                        agent.on_book_update(upd)
+                        for action in agent.decide(t_ms):
+                            self.latency.schedule(t_ms, (agent.owner_id, action))
 
-            if primary_agent is not None and (t_ms % 100 == 0 or t_ms == self.scenario.duration_ms):
-                led = self._get_ledger(primary_agent.owner_id)
-                pnl_series.append(led.net_pnl(last_mark))
-                inv_series.append(led.position)
+            if (t_ms % 100 < self.step_ms) or t_ms >= self.scenario.duration_ms:
+                for aid in agents_by_id:
+                    led = self._get_ledger(aid)
+                    pnl_by_owner[aid].append(led.net_pnl(last_mark))
+                    inv_by_owner[aid].append(led.position)
+                if primary_agent is not None:
+                    pnl_series = pnl_by_owner[primary_agent.owner_id]
+                    inv_series = inv_by_owner[primary_agent.owner_id]
 
         state_hash = self.compute_state_hash(last_mark)
         return SimResult(
@@ -231,6 +249,8 @@ class SimEngine:
             state_hash=state_hash,
             pnl_series=pnl_series,
             inventory_series=inv_series,
+            pnl_series_by_owner=pnl_by_owner,
+            inv_series_by_owner=inv_by_owner,
         )
 
     def compute_state_hash(self, mark_ticks: int) -> str:

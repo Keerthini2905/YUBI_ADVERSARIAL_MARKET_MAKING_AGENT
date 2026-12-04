@@ -42,21 +42,21 @@ def get_scenario(name: str, duration_ms: int = 60_000) -> ScenarioConfig:
             name=name,
             duration_ms=duration_ms,
             fair_value=FairValueConfig(forced_regime=Regime.CALM, sigma_calm=0.30, jump_prob_calm=0.0003),
-            participants=ParticipantConfig(noise_prob=0.30, passive_prob=0.40, informed_prob=0.01, sweeper_prob=0.003),
+            participants=ParticipantConfig(noise_prob=0.14, passive_prob=0.15, informed_prob=0.01, sweeper_prob=0.003),
         )
     if name == "volatile":
         return ScenarioConfig(
             name=name,
             duration_ms=duration_ms,
             fair_value=FairValueConfig(forced_regime=Regime.VOLATILE, sigma_volatile=1.25, jump_prob_volatile=0.004),
-            participants=ParticipantConfig(noise_prob=0.28, passive_prob=0.35, informed_prob=0.03, sweeper_prob=0.015),
+            participants=ParticipantConfig(noise_prob=0.14, passive_prob=0.14, informed_prob=0.03, sweeper_prob=0.012),
         )
     if name == "trending":
         return ScenarioConfig(
             name=name,
             duration_ms=duration_ms,
             fair_value=FairValueConfig(forced_regime=Regime.TRENDING, sigma_trending=0.65, trend_drift=0.22),
-            participants=ParticipantConfig(noise_prob=0.25, passive_prob=0.35, momentum_prob=0.10, informed_prob=0.03),
+            participants=ParticipantConfig(noise_prob=0.12, passive_prob=0.14, momentum_prob=0.08, informed_prob=0.03),
         )
     if name == "flash-crash":
         return ScenarioConfig(
@@ -67,35 +67,35 @@ def get_scenario(name: str, duration_ms: int = 60_000) -> ScenarioConfig:
                 shock_at_ms=duration_ms // 3,
                 shock_ticks=-120.0,
             ),
-            participants=ParticipantConfig(noise_prob=0.25, passive_prob=0.30, sweeper_prob=0.03, sniper_prob=0.40),
+            participants=ParticipantConfig(noise_prob=0.12, passive_prob=0.12, sweeper_prob=0.025, sniper_prob=0.40),
         )
     if name == "informed-burst":
         return ScenarioConfig(
             name=name,
             duration_ms=duration_ms,
             fair_value=FairValueConfig(sigma_calm=0.45, jump_prob_calm=0.002, jump_std=14.0),
-            participants=ParticipantConfig(noise_prob=0.20, passive_prob=0.35, informed_prob=0.18, sniper_prob=0.35),
+            participants=ParticipantConfig(noise_prob=0.10, passive_prob=0.14, informed_prob=0.15, sniper_prob=0.35),
         )
     if name == "liquidity-drought":
         return ScenarioConfig(
             name=name,
             duration_ms=duration_ms,
             fair_value=FairValueConfig(sigma_volatile=0.95),
-            participants=ParticipantConfig(noise_prob=0.12, passive_prob=0.08, sweeper_prob=0.015, informed_prob=0.04),
+            participants=ParticipantConfig(noise_prob=0.08, passive_prob=0.05, sweeper_prob=0.012, informed_prob=0.04),
         )
     if name == "stuffing-storm":
         return ScenarioConfig(
             name=name,
             duration_ms=duration_ms,
             fair_value=FairValueConfig(),
-            participants=ParticipantConfig(noise_prob=0.25, passive_prob=0.35, stuffer_prob=0.35, informed_prob=0.03),
+            participants=ParticipantConfig(noise_prob=0.12, passive_prob=0.14, stuffer_prob=0.20, informed_prob=0.03),
         )
     if name == "rival-war":
         return ScenarioConfig(
             name=name,
             duration_ms=duration_ms,
             fair_value=FairValueConfig(),
-            participants=ParticipantConfig(noise_prob=0.32, passive_prob=0.30, informed_prob=0.04),
+            participants=ParticipantConfig(noise_prob=0.15, passive_prob=0.12, informed_prob=0.04),
             include_rivals=True,
         )
     raise ValueError(f"Unknown scenario: {name}")

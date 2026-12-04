@@ -55,9 +55,11 @@ def compute_run_metrics(res: SimResult, owner_id: str, quote_count: int = 0) -> 
     """Compute summary metrics dictionary for one completed simulation run."""
     led = res.ledgers[owner_id]
     pnl = led.net_pnl(res.final_mark_ticks)
-    mdd = max_drawdown(res.pnl_series)
-    sr = sharpe_ratio(res.pnl_series)
-    abs_inv = [abs(q) for q in res.inventory_series]
+    pnl_ser = res.pnl_series_by_owner.get(owner_id, res.pnl_series)
+    inv_ser = res.inv_series_by_owner.get(owner_id, res.inventory_series)
+    mdd = max_drawdown(pnl_ser)
+    sr = sharpe_ratio(pnl_ser)
+    abs_inv = [abs(q) for q in inv_ser]
     mean_abs_inv = sum(abs_inv) / len(abs_inv) if abs_inv else 0.0
     max_abs_inv = max(abs_inv) if abs_inv else 0
     fill_rate = led.fill_count / max(1, quote_count)

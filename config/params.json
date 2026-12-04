@@ -4,7 +4,7 @@
   "base_size": 6,
   "k_default": 0.8,
   "sigma_ewma_alpha": 0.05,
-  "quote_interval_ms": 10,
+  "quote_interval_ms": 20,
   "stale_requote_ticks": 2,
   "tox_weights": {
     "bias": -1.69,

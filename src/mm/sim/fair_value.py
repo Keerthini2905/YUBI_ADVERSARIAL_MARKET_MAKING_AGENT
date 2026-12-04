@@ -47,14 +47,28 @@ class FairValueProcess:
         self.regime: Regime = config.forced_regime or Regime.CALM
         self._trend_dir: int = 1 if self._rng.random() < 0.5 else -1
         self._step_idx: int = 0
+        self._buf_idx: int = 4096
+        self._u_reg: list[float] = []
+        self._u_dir: list[float] = []
+        self._n_diff: list[float] = []
+        self._u_jump: list[float] = []
+        self._n_jump: list[float] = []
         # Pre-generate a small lookahead buffer so informed traders can anticipate moves
         self._lookahead: list[tuple[float, Regime, float]] = []
         self._fill_lookahead(20)
 
-    def _next_regime(self) -> Regime:
+    def _refill_rng(self) -> None:
+        n = 4096
+        self._u_reg = self._rng.random(n).tolist()
+        self._u_dir = self._rng.random(n).tolist()
+        self._n_diff = self._rng.normal(0.0, 1.0, n).tolist()
+        self._u_jump = self._rng.random(n).tolist()
+        self._n_jump = self._rng.normal(0.0, self.config.jump_std, n).tolist()
+        self._buf_idx = 0
+
+    def _next_regime(self, u: float) -> Regime:
         if self.config.forced_regime is not None:
             return self.config.forced_regime
-        u = float(self._rng.random())
         if self.regime is Regime.CALM:
             if u < self.config.stay_calm:
                 return Regime.CALM
@@ -63,15 +77,19 @@ class FairValueProcess:
             if u < self.config.stay_volatile:
                 return Regime.VOLATILE
             return Regime.CALM if u < self.config.stay_volatile + 0.7 * (1.0 - self.config.stay_volatile) else Regime.TRENDING
-        # TRENDING
         if u < self.config.stay_trending:
             return Regime.TRENDING
         return Regime.CALM if u < self.config.stay_trending + 0.7 * (1.0 - self.config.stay_trending) else Regime.VOLATILE
 
     def _generate_one(self) -> tuple[float, Regime, float]:
-        next_reg = self._next_regime()
+        if self._buf_idx >= 4096:
+            self._refill_rng()
+        i = self._buf_idx
+        self._buf_idx += 1
+
+        next_reg = self._next_regime(self._u_reg[i])
         if next_reg is Regime.TRENDING and self.regime is not Regime.TRENDING:
-            self._trend_dir = 1 if self._rng.random() < 0.5 else -1
+            self._trend_dir = 1 if self._u_dir[i] < 0.5 else -1
 
         if next_reg is Regime.CALM:
             sigma = self.config.sigma_calm
@@ -86,10 +104,8 @@ class FairValueProcess:
             jump_p = self.config.jump_prob_trending
             drift = self._trend_dir * self.config.trend_drift
 
-        diff = drift + float(self._rng.normal(0.0, sigma))
-        jump = 0.0
-        if self._rng.random() < jump_p:
-            jump = float(self._rng.normal(0.0, self.config.jump_std))
+        diff = drift + self._n_diff[i] * sigma
+        jump = self._n_jump[i] if self._u_jump[i] < jump_p else 0.0
 
         if self.config.shock_at_ms is not None and self._step_idx == self.config.shock_at_ms:
             jump += self.config.shock_ticks

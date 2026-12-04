@@ -17,7 +17,7 @@ def test_generalization_20_unseen_seeds_and_perturbed_params() -> None:
 
     unseen_seeds = list(range(2001, 2021))
     wins_vs_fixed = 0
-    sc = get_scenario("informed-burst", duration_ms=3_000)
+    sc = get_scenario("informed-burst", duration_ms=6_000)
 
     for idx, seed in enumerate(unseen_seeds):
         # Perturb gamma, tox_widen_alpha, and tau by up to +-20%

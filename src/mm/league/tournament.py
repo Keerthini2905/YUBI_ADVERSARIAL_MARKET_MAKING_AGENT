@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +30,27 @@ def _make_roster(params: StrategyParams, limits: RiskLimits) -> dict[str, Callab
     }
 
 
+def _run_league_match(
+    task: tuple[str, str, str, int, int, dict[str, Any], dict[str, Any]]
+) -> dict[str, Any]:
+    a_name, b_name, sc_name, seed, duration_ms, params_d, limits_d = task
+    params = StrategyParams.model_validate(params_d)
+    limits = RiskLimits.model_validate(limits_d)
+    roster = _make_roster(params, limits)
+    sc = get_scenario(sc_name, duration_ms=duration_ms)
+    res = SimEngine(sc, seed=seed, record_events=False).run(
+        primary_agent=roster[a_name](), extra_agents=[roster[b_name]()]
+    )
+    return {
+        "a": a_name,
+        "b": b_name,
+        "scenario": sc_name,
+        "seed": seed,
+        "pnl_a": res.ledgers[a_name].net_pnl(res.final_mark_ticks),
+        "pnl_b": res.ledgers[b_name].net_pnl(res.final_mark_ticks),
+    }
+
+
 def run_league(
     params: StrategyParams,
     limits: RiskLimits,
@@ -41,30 +64,22 @@ def run_league(
     roster = _make_roster(params, limits)
     names = list(roster.keys())
     elo = EloTable()
-    matches: list[dict[str, Any]] = []
+    params_d = params.model_dump()
+    limits_d = limits.model_dump()
 
-    for i in range(len(names)):
-        for j in range(i + 1, len(names)):
-            a_name, b_name = names[i], names[j]
-            for sc_name in scenario_names:
-                sc = get_scenario(sc_name, duration_ms=duration_ms)
-                for seed in seeds:
-                    ag_a = roster[a_name]()
-                    ag_b = roster[b_name]()
-                    res = SimEngine(sc, seed=seed).run(primary_agent=ag_a, extra_agents=[ag_b])
-                    pnl_a = res.ledgers[a_name].net_pnl(res.final_mark_ticks)
-                    pnl_b = res.ledgers[b_name].net_pnl(res.final_mark_ticks)
-                    elo.record_match(a_name, b_name, float(pnl_a), float(pnl_b))
-                    matches.append(
-                        {
-                            "a": a_name,
-                            "b": b_name,
-                            "scenario": sc_name,
-                            "seed": seed,
-                            "pnl_a": pnl_a,
-                            "pnl_b": pnl_b,
-                        }
-                    )
+    tasks = [
+        (names[i], names[j], sc_name, seed, duration_ms, params_d, limits_d)
+        for i in range(len(names))
+        for j in range(i + 1, len(names))
+        for sc_name in scenario_names
+        for seed in seeds
+    ]
+    workers = min(8, os.cpu_count() or 2)
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        matches = list(pool.map(_run_league_match, tasks))
+
+    for m in matches:
+        elo.record_match(m["a"], m["b"], float(m["pnl_a"]), float(m["pnl_b"]))
 
     payload = {"standings": elo.standings(), "match_count": len(matches), "matches": matches}
     out = Path(out_dir)

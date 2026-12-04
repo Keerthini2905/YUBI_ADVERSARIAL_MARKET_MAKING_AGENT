@@ -104,81 +104,83 @@ class MatchingEngine:
         result.order_id = order_id
         remaining = qty
 
-        for level_price, level in self.book.iter_opposite_levels(side):
-            if remaining == 0:
-                break
-            if order_type is OrderType.LIMIT:
-                if side is Side.BUY and level_price > price_ticks:
+        can_cross = order_type is OrderType.MARKET or self._would_cross(side, price_ticks)
+        if can_cross:
+            for level_price, level in self.book.iter_opposite_levels(side):
+                if remaining == 0:
                     break
-                if side is Side.SELL and level_price < price_ticks:
-                    break
+                if order_type is OrderType.LIMIT:
+                    if side is Side.BUY and level_price > price_ticks:
+                        break
+                    if side is Side.SELL and level_price < price_ticks:
+                        break
 
-            while level.orders and remaining > 0:
-                resting = level.orders[0]
-                if owner_id and resting.owner_id == owner_id:
-                    if self.stp_mode is STPMode.CANCEL_OLDEST:
-                        self.book.cancel_order(resting.order_id)
-                        result.acks.append(
-                            Ack(resting.order_id, resting.client_id, resting.owner_id, timestamp_ms, "CANCELED_STP")
+                while level.orders and remaining > 0:
+                    resting = level.orders[0]
+                    if owner_id and resting.owner_id == owner_id:
+                        if self.stp_mode is STPMode.CANCEL_OLDEST:
+                            self.book.cancel_order(resting.order_id)
+                            result.acks.append(
+                                Ack(resting.order_id, resting.client_id, resting.owner_id, timestamp_ms, "CANCELED_STP")
+                            )
+                            continue
+                        # CANCEL_NEWEST: cancel remaining incoming qty
+                        result.acks.append(Ack(order_id, client_id, owner_id, timestamp_ms, "CANCELED_STP"))
+                        return result
+
+                    fill_qty = min(remaining, resting.remaining_qty)
+                    trade_price = resting.price_ticks
+                    self.book.reduce_head_order(side.opposite, trade_price, fill_qty)
+                    remaining -= fill_qty
+
+                    trade_id = self._alloc_trade_id()
+                    result.trades.append(
+                        Trade(
+                            trade_id=trade_id,
+                            timestamp_ms=timestamp_ms,
+                            price_ticks=trade_price,
+                            qty=fill_qty,
+                            aggressor_side=side,
+                            maker_order_id=resting.order_id,
+                            taker_order_id=order_id,
+                            maker_id=resting.owner_id,
+                            taker_id=owner_id,
                         )
-                        continue
-                    # CANCEL_NEWEST: cancel remaining incoming qty
-                    result.acks.append(Ack(order_id, client_id, owner_id, timestamp_ms, "CANCELED_STP"))
-                    return result
-
-                fill_qty = min(remaining, resting.remaining_qty)
-                trade_price = resting.price_ticks
-                self.book.reduce_head_order(side.opposite, trade_price, fill_qty)
-                remaining -= fill_qty
-
-                trade_id = self._alloc_trade_id()
-                result.trades.append(
-                    Trade(
-                        trade_id=trade_id,
-                        timestamp_ms=timestamp_ms,
-                        price_ticks=trade_price,
-                        qty=fill_qty,
-                        aggressor_side=side,
-                        maker_order_id=resting.order_id,
-                        taker_order_id=order_id,
-                        maker_id=resting.owner_id,
-                        taker_id=owner_id,
                     )
-                )
 
-                maker_fee = compute_fee_tick_lots(trade_price, fill_qty, self.maker_fee_bps)
-                taker_fee = compute_fee_tick_lots(trade_price, fill_qty, self.taker_fee_bps)
+                    maker_fee = compute_fee_tick_lots(trade_price, fill_qty, self.maker_fee_bps)
+                    taker_fee = compute_fee_tick_lots(trade_price, fill_qty, self.taker_fee_bps)
 
-                result.fills.append(
-                    Fill(
-                        fill_id=self._alloc_fill_id(),
-                        order_id=resting.order_id,
-                        client_id=resting.client_id,
-                        owner_id=resting.owner_id,
-                        side=resting.side,
-                        price_ticks=trade_price,
-                        qty=fill_qty,
-                        timestamp_ms=timestamp_ms,
-                        is_maker=True,
-                        fee_tick_lots=maker_fee,
-                        aggressor_id=owner_id,
+                    result.fills.append(
+                        Fill(
+                            fill_id=self._alloc_fill_id(),
+                            order_id=resting.order_id,
+                            client_id=resting.client_id,
+                            owner_id=resting.owner_id,
+                            side=resting.side,
+                            price_ticks=trade_price,
+                            qty=fill_qty,
+                            timestamp_ms=timestamp_ms,
+                            is_maker=True,
+                            fee_tick_lots=maker_fee,
+                            aggressor_id=owner_id,
+                        )
                     )
-                )
-                result.fills.append(
-                    Fill(
-                        fill_id=self._alloc_fill_id(),
-                        order_id=order_id,
-                        client_id=client_id,
-                        owner_id=owner_id,
-                        side=side,
-                        price_ticks=trade_price,
-                        qty=fill_qty,
-                        timestamp_ms=timestamp_ms,
-                        is_maker=False,
-                        fee_tick_lots=taker_fee,
-                        aggressor_id=owner_id,
+                    result.fills.append(
+                        Fill(
+                            fill_id=self._alloc_fill_id(),
+                            order_id=order_id,
+                            client_id=client_id,
+                            owner_id=owner_id,
+                            side=side,
+                            price_ticks=trade_price,
+                            qty=fill_qty,
+                            timestamp_ms=timestamp_ms,
+                            is_maker=False,
+                            fee_tick_lots=taker_fee,
+                            aggressor_id=owner_id,
+                        )
                     )
-                )
 
         if remaining > 0 and order_type is OrderType.LIMIT and tif in (TimeInForce.GTC, TimeInForce.POST_ONLY):
             resting_order = Order(
