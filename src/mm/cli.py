@@ -25,6 +25,7 @@ from mm.sim.engine import SimEngine, replay_event_log
 from mm.sim.rivals import ASCloneRival, FixedSpreadRival, SimAgent
 from mm.sim.scenarios import SCENARIO_NAMES, get_profile_specs, get_scenario
 from mm.strategy.agent import MarketMakerAgent
+from mm.strategy.calibrate import calibrate_params, evaluate_params
 
 
 def log_json(event: str, **fields: Any) -> None:
@@ -167,6 +168,12 @@ def cmd_run_all(args: argparse.Namespace) -> int:
     league_dur = 1_000 if args.profile == "smoke" else 4_000
     league = run_league(params, limits, seeds=bench["seeds"][:1], duration_ms=league_dur, out_dir=out_dir)
 
+    train_eval = evaluate_params(params, limits, seeds=[1, 2], duration_ms=ablation_dur)
+    heldout_eval = {
+        "mean_risk_adj_pnl": bench["summary"]["agents"]["ours"]["risk_adj_mean"],
+        "runs": float(len(bench["seeds"]) * len(SCENARIO_NAMES)),
+    }
+
     (out_dir / "replay_sample.json").write_bytes(orjson.dumps(bench["sample_log"]))
 
     report = {
@@ -174,6 +181,7 @@ def cmd_run_all(args: argparse.Namespace) -> int:
         "agent_profile": args.agent_profile,
         "invariant_self_check": inv_check,
         "summary": bench["summary"],
+        "train_vs_heldout": {"train": train_eval, "heldout": heldout_eval},
         "latency": bench["latency"],
         "ablation": ablation,
         "league": {"standings": league["standings"], "match_count": league["match_count"]},
@@ -226,6 +234,20 @@ def cmd_replay(args: argparse.Namespace) -> int:
     events = orjson.loads(Path(args.log).read_bytes())
     summary = replay_event_log(events)
     log_json("replay_complete", owners=len(summary), summary=summary)
+    return 0
+
+
+def cmd_calibrate(args: argparse.Namespace) -> int:
+    limits = RiskLimits.from_file(args.limits)
+    base_params = StrategyParams.from_file(args.params)
+    _, summary = calibrate_params(
+        limits=limits,
+        base_params=base_params,
+        n_trials=args.trials,
+        duration_ms=args.duration_ms,
+        out_path=args.params,
+    )
+    log_json("calibrate_complete", summary=summary, params_path=args.params)
     return 0
 
 
@@ -294,6 +316,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep = sub.add_parser("replay", help="Replay a recorded event log")
     p_rep.add_argument("--log", default="out/replay_sample.json")
 
+    p_cal = sub.add_parser("calibrate", help="Calibrate params on training seeds and evaluate held-out")
+    p_cal.add_argument("--trials", type=int, default=16)
+    p_cal.add_argument("--duration-ms", type=int, default=6000)
+
     p_live = sub.add_parser("live", help="Run live against WebSocket exchange")
     p_live.add_argument("--ws-url", default=None)
     p_live.add_argument("--protocol", default="config/protocol.json")
@@ -314,6 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         "bench": cmd_bench,
         "league": cmd_league,
         "replay": cmd_replay,
+        "calibrate": cmd_calibrate,
         "live": cmd_live,
         "serve": cmd_serve,
     }

@@ -24,6 +24,7 @@ def _render_html(report: dict[str, Any]) -> str:
     summary = report.get("summary", {})
     agents = summary.get("agents", {})
     ablation = report.get("ablation", {})
+    tvh = report.get("train_vs_heldout", {})
     league = report.get("league", {})
     latency = report.get("latency", {})
     inv_check = report.get("invariant_self_check", {})
@@ -72,6 +73,9 @@ def _render_html(report: dict[str, Any]) -> str:
 
   <h2>Ablation (Informed Flow: Toxicity ON vs OFF)</h2>
   <p class="meta">With toxicity: mean PnL = {ablation.get("with_toxicity", {}).get("mean_pnl", 0):.2f}, mean markout(+5) = {ablation.get("with_toxicity", {}).get("mean_mo_5", 0):.3f} | Without toxicity: mean PnL = {ablation.get("without_toxicity", {}).get("mean_pnl", 0):.2f}, mean markout(+5) = {ablation.get("without_toxicity", {}).get("mean_mo_5", 0):.3f}</p>
+
+  <h2>Train vs Held-Out Evaluation</h2>
+  <p class="meta">Train mean risk-adj PnL: {tvh.get("train", {}).get("mean_risk_adj_pnl", 0):.2f} | Held-out mean risk-adj PnL: {tvh.get("heldout", {}).get("mean_risk_adj_pnl", 0):.2f}</p>
 
   <h2>League Standings (Elo)</h2>
   <table>
