@@ -1,9 +1,9 @@
 # Problem 3 – Adversarial Market-Making Agent
 
-Candidate Name: [FILL]
-Institution & Roll Identifier: [FILL | FILL]
+Candidate Name: Keerthini E
+Institution & Roll Identifier: Madras Institute of Technology (MIT), Anna University & 2023503703
 GitHub Repository Link: https://github.com/Keerthini2905/YUBI_ADVERSARIAL_MARKET_MAKING_AGENT.git
-Target Commit Hash: [FILL]
+Target Commit Hash: a051ad91a86d99a7d960428dc50b31f285371cfa
 
 ## 1. Problem Definition
 Quote two-sided markets profitably while staying inside hard risk limits and surviving informed, momentum, sniping, and stuffing flow from adversaries.
@@ -44,4 +44,4 @@ Edge cases tested (`35 passed`, `88%` coverage): informed burst, latency sniper,
 Python 3.12 and a single-threaded event loop prioritize rapid iteration and deterministic testing over raw throughput. At 10x message rate, `OrderBook` matching and Python object dispatch become the bottleneck; remedy: port `OrderBook`/`MatchingEngine` to a Rust/Cython extension, shard instruments across processes, and batch signal updates.
 
 ## 8. AI Assistance Audit Log
-Tools: [FILL]. Flawed output found: [FILL a REAL example with diagnosis and fix].
+Tools: Antigravity (Gemini) for scaffolding, test generation, and profiling. Flawed output found: (1) `ASCloneRival` in `src/mm/sim/rivals.py` had unbounded EWMA `sigma2` and reservation skew, causing a feedback loop when its own quote set the touch until `inf - inf` raised `ValueError: cannot convert float NaN to integer` in `test_adversaries.py`; fixed by clamping return updates, `sigma2`, and `delta`. (2) `KillSwitch.on_pnl` initially ran `max()` over a 10,000-item deque every 1 ms step (`70%` of runtime in `cProfile`); replaced with an `O(1)` monotonic deque.
