@@ -3,7 +3,7 @@
 Candidate Name: Keerthini E
 Institution & Roll Identifier: Madras Institute of Technology (MIT), Anna University & 2023503703
 GitHub Repository Link: https://github.com/Keerthini2905/YUBI_ADVERSARIAL_MARKET_MAKING_AGENT.git
-Target Commit Hash: a051ad91a86d99a7d960428dc50b31f285371cfa
+Target Commit Hash: 2c26619f8dd4c0d746339efc9f85759b552e6e76
 
 ## 1. Problem Definition
 Quote two-sided markets profitably while staying inside hard risk limits and surviving informed, momentum, sniping, and stuffing flow from adversaries.
